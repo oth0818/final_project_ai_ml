@@ -1,0 +1,11 @@
+              precision    recall  f1-score   support
+
+     conduct      1.000     0.118     0.211        34
+       drums      0.241     0.184     0.209        38
+      guitar      0.348     1.000     0.517        31
+       piano      0.552     0.471     0.508        34
+      violin      0.611     0.344     0.440        32
+
+    accuracy                          0.408       169
+   macro avg      0.551     0.423     0.377       169
+weighted avg      0.546     0.408     0.370       169
