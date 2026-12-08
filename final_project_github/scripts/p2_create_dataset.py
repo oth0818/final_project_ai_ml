@@ -1,4 +1,6 @@
 
+# [바꾼 점] p1_3의 손 모양 파일(data/raw_hands)이 있으면 같은 30프레임 구간으로 잘라서 H_train.npy, H_val.npy도 저장
+
 from pathlib import Path
 import json
 import pandas as pd
@@ -6,6 +8,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 INPUT_DIR = ROOT / "data" / "raw_keypoints"
+HAND_DIR = ROOT / "data" / "raw_hands"
 OUTPUT_DIR = ROOT / "data" / "dataset"
 
 SEQ_LENGTH = 30
@@ -49,6 +52,11 @@ def create_sequences(motion):
     return sequences
 
 
+def create_hand_sequences(hand):
+    """hand: (T, 2) 손 펴진 정도 → create_sequences와 같은 위치에서 자른 (30, 2) 구간들"""
+    return [hand[start:start + SEQ_LENGTH] for start in range(0, len(hand) - SEQ_LENGTH + 1, STRIDE)]
+
+
 def split_video_paths(paths, rng):
     """
     Split by video, not by individual sequence.
@@ -85,6 +93,7 @@ def build_dataset():
 
     X_train, y_train = [], []
     X_val, y_val = [], []
+    H_train, H_val = [], []
 
     for class_dir in class_dirs:
         label = labels[class_dir.name]
@@ -116,6 +125,11 @@ def build_dataset():
                     X_val.extend(sequences)
                     y_val.extend([label] * len(sequences))
 
+                hand_path = HAND_DIR / class_dir.name / path.name
+                if hand_path.exists():
+                    hand_sequences = create_hand_sequences(np.load(hand_path)["openness"])
+                    (H_train if split == "train" else H_val).extend(hand_sequences)
+
     if not X_train or not X_val:
         raise RuntimeError(
             "No valid training or validation sequences were created."
@@ -133,6 +147,13 @@ def build_dataset():
 
     with open(OUTPUT_DIR / "labels.json", "w", encoding="utf-8") as f:
         json.dump(labels, f, indent=2, ensure_ascii=False)
+
+    if len(H_train) == len(X_train) and len(H_val) == len(X_val):
+        np.save(OUTPUT_DIR / "H_train.npy", np.asarray(H_train, dtype=np.float32))
+        np.save(OUTPUT_DIR / "H_val.npy", np.asarray(H_val, dtype=np.float32))
+        print("H_train:", np.shape(H_train), " H_val:", np.shape(H_val))
+    else:
+        print("손 모양 파일이 없거나 일부만 있어서 H_train/H_val은 만들지 않음 (p1_3 실행)")
 
     print("\nDataset created successfully!")
     print("X_train:", X_train.shape)

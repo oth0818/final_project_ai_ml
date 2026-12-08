@@ -3,8 +3,9 @@
 악기 없이 허공에서 연주하는 동작을 MediaPipe 3D 키포인트로 뽑아서, 어떤 악기를 연주하는지 분류한다.
 
 - 클래스 5개: `conduct`(지휘), `drums`, `guitar`, `piano`, `violin`
-- 입력: 30프레임(약 1초) 동안의 3D 키포인트 33개 × (x, y, z)
-- 베이스라인: 수업 코드의 MLP (2970 → 128 → 64 → 5)
+- 입력: 30프레임(약 1초) 동안의 3D 키포인트
+- 베이스라인: 수업 코드의 MLP (33점 × xyz 그대로, 2970 → 128 → 64 → 5)
+- 최종 모델: 상체 15점 + 어깨 기준 정렬 + 속도 + 손 모양 → 1D CNN
 
 ## 데이터
 
@@ -12,12 +13,13 @@
 
 | 구분 | 영상 | 촬영 조건 | 위치 |
 |---|---|---|---|
-| 학습·검증 | 30개 (악기당 6개) | 앉아서, 카메라 위치·옷이 다른 6가지 세팅 | `data/raw_keypoints/<악기>/<악기>_01~06.npz` |
-| 테스트 | 15개 (악기당 3개) | 다른 날, 다른 장소에서 서서. 정면 1 + 옆 2 | `data/test_keypoints/<악기>/<악기>_test_01~03.npz` |
+| 학습·검증 | 30개 (악기당 6개) | 11/25, 앉아서, 카메라 위치·옷이 다른 6가지 세팅 | `data/raw_keypoints/<악기>/<악기>_01~06.npz` |
+| 테스트 | 15개 (악기당 3개) | 12/2, 다른 장소에서 서서. 정면 1(`_01`) + 옆 2(`_02`, `_03`) | `data/test_keypoints/<악기>/<악기>_test_01~03.npz` |
 
 - 영상은 30fps이고, 앞뒤 3초(준비 동작)는 버렸다.
-- 학습·검증은 영상 단위로 나눴다. p2가 악기마다 1개를 검증으로 고른다(seed 42): conduct_04, drums_03, guitar_06, piano_05, violin_06
-- 테스트 영상은 학습, 검증, 설정 고르기에 쓰지 않았다.
+- `data/raw_hands`, `data/test_hands`: p1_3이 MediaPipe Hands로 구한 손 펴진 정도 (키포인트와 같은 프레임)
+- 학습·검증은 영상 단위로 나눴다 (프레임 단위로 나누면 같은 영상이 양쪽에 들어가서 정확도가 부풀려짐). p2가 악기마다 1개를 검증으로 고른다(seed 42): conduct_04, drums_03, guitar_06, piano_05, violin_06
+- 테스트 영상은 학습, 검증, 설정 고르기에 쓰지 않았다. 찍은 날·자세(앉음 → 섬)·각도가 모두 달라서 처음 보는 상황에서 얼마나 되는지 본다.
 - 30프레임 구간(15프레임씩 이동) 수: 학습 271, 검증 61, 테스트 169
 
 ## 설치
@@ -32,33 +34,72 @@ pip install -r requirements.txt
 
 ## 실행
 
-영상이 없으므로 p1(영상 → 키포인트)은 건너뛴다.
+영상이 없으면 p1, p1_3(영상 → 키포인트, 손 모양)은 건너뛴다. 결과 파일은 이미 들어 있다.
 
 ```
-python scripts/p2_create_dataset.py   # 30프레임 구간 만들기, 학습/검증 나누기 → data/dataset/
-python scripts/p3_train_mlp.py        # 학습 → checkpoints/best_mlp.pth, results/train_curve.png
-python scripts/p5_test.py             # 테스트 영상 평가 → results/
-python scripts/p4_predict.py          # 데모: 키포인트 파일 하나 예측 + Viser 3D 재생
+# 데이터셋
+python scripts/p2_create_dataset.py     # 30프레임 구간, 학습/검증 나누기 → data/dataset/
+
+# 베이스라인
+python scripts/p3_train_mlp.py          # MLP 학습 → checkpoints/best_mlp.pth, results/train_curve.png
+python scripts/p5_test.py               # 테스트 영상 평가 → results/test_results.csv 등
+
+# 개선 모델
+python scripts/p6_train_improved.py     # 1D CNN 학습 → checkpoints/best_improved.pth
+python scripts/p7_test_improved.py      # 테스트 영상 평가 → results/improved_*
+python scripts/p8_ablation.py           # 바꾼 점을 하나씩 더하며 비교 (시드 10개) → results/ablation*
+
+# 데모
+python scripts/p4_predict.py            # 키포인트 파일 하나 예측 + Viser 3D 재생 (베이스라인 모델)
+python scripts/p10_unity_csv.py         # Unity 재생용 CSV (개선 모델 예측을 파일 이름에 붙임) → data/output/unity/
+python scripts/p9_demo_video.py         # 데모 영상 (원본 영상이 있어야 함) → results/demo_video.mp4
 ```
 
-- 학습된 모델(`checkpoints/best_mlp.pth`)이 들어 있어서 p5, p4는 바로 돌려도 된다.
+- 학습된 모델 두 개가 들어 있어서 p5, p7, p10은 바로 돌려도 된다.
+- p8은 6가지 설정 × 시드 10개 = 60번 학습해서 몇 분 걸린다. 시드 하나로 비교하면 결과가 크게 흔들려서 10번 평균과 표준편차로 비교했다.
 - p4는 `INPUT_PATH`의 파일을 예측하고 Viser를 연다. 터미널에 나오는 주소(http://localhost:8080)를 브라우저에서 연다.
-- `p1_2_post_processing.py`는 키포인트 후처리와 Unity 재생용 CSV를 만든다. 분류에는 쓰지 않는다.
+- Unity: `Assets/Scenes/BlazePose` 씬 → Play → `World`의 Blaze Data Extraction에서 `CSV Loader: Load CSV File Directory`로 `data/output/unity` 폴더 선택 → 번호(파일 이름 순서, 0 = conduct_test_01) 입력 → `reset & play animation`
+- `p1_2_post_processing.py`는 과제 3의 키포인트 후처리 코드다. 분류에는 쓰지 않는다.
 
-## 결과 (베이스라인 MLP)
+## 바꾼 점과 이유
 
-| 평가 | 정확도 |
-|---|---|
-| 검증, 30프레임 구간 | 52.5% |
-| 테스트, 영상 단위 (구간 예측 평균) | 7/15 = 46.7% |
-| 테스트, 30프레임 구간 | 40.8% (macro F1 0.377) |
+| 단계 | 바꾼 점 | 이유 |
+|---|---|---|
+| 2 | 상체 15점만 사용 (코, 어깨~손가락, 엉덩이) | 악기 연주는 팔과 손 동작이다. 학습 영상은 앉아서 찍어 다리가 화면 밖이라 MediaPipe가 추측한 다리 값이 흔들리고, 테스트는 서서 찍어서 다리 모양이 완전히 다르다. |
+| 3 | 어깨 기준 정렬 | 어깨 가운데를 원점으로, 어깨선을 x축에 맞추고, 어깨 너비로 나눔 → 정면/옆에서 찍든, 몸이 크든 작든 같은 동작이면 비슷한 숫자가 된다. |
+| 4 | MLP → 1D CNN | 30프레임을 시간 순서대로 5프레임씩 훑어서 치기·긋기 같은 움직임 패턴을 찾는다. 파라미터도 38.9만 → 5.1만 개로 줄어 과적합이 덜하다. |
+| 5 | 속도 추가 | 앞 프레임과의 차이. 드럼은 빠르게 내려치고 바이올린은 천천히 긋는 것처럼 속도가 악기마다 다르다. |
+| 6 | 손 모양 추가 | 주먹을 쥐는 드럼과 손을 펴는 지휘·바이올린을 구분하려고 손 펴진 정도(MediaPipe Hands)를 붙였다. |
 
-- 학습 정확도는 98.9%까지 오르는데 검증 loss는 처음부터 계속 올라간다 → 과적합
-- 지휘는 드럼으로, 드럼·피아노·바이올린은 기타로 많이 틀렸다. 기타는 3개를 모두 맞혔지만 다른 악기도 기타로 답하는 경우가 많았다.
-- `results/train_curve.png`: 학습 곡선
-- `results/confusion_matrix.png`: 혼동 행렬 (영상 단위, 구간 단위)
-- `results/classification_report.txt`: 악기별 precision, recall, F1
-- `results/test_results.csv`: 테스트 영상별 예측
+## 결과
+
+`results/ablation.csv` (시드 42~51, 10번 평균 ± 표준편차)
+
+| 단계 | 검증 (구간) | 테스트 영상 단위 | 테스트 구간 |
+|---|---|---|---|
+| 1 베이스라인 MLP (33점) | 53.6 ± 1.9% | 50.7 ± 11.0% | 47.2 ± 7.3% |
+| 2 + 상체만 | 57.2 ± 1.2% | 59.3 ± 5.8% | 55.9 ± 2.4% |
+| 3 + 어깨 기준 정렬 | 67.0 ± 2.3% | 61.3 ± 9.3% | 58.4 ± 4.2% |
+| 4 + 1D CNN | 67.0 ± 2.6% | 68.7 ± 10.0% | 64.2 ± 7.2% |
+| 5 + 속도 | 75.7 ± 2.8% | 82.0 ± 4.5% | 75.1 ± 2.6% |
+| 6 + 손 모양 (최종) | 77.0 ± 2.3% | 82.0 ± 5.5% | 74.6 ± 3.6% |
+
+저장된 모델 (seed 42)
+
+| 모델 | 검증 | 테스트 영상 단위 | 테스트 구간 | macro F1 |
+|---|---|---|---|---|
+| 베이스라인 MLP (`best_mlp.pth`) | 52.5% | 7/15 = 46.7% | 40.8% | 0.377 |
+| 최종 1D CNN (`best_improved.pth`) | 73.8% | 12/15 = 80.0% | 75.1% | 0.753 |
+
+- 정면 5/5, 옆모습 7/10. 틀린 3개는 모두 옆모습이다: drums_test_03 → 기타, violin_test_02 → 드럼, violin_test_03 → 드럼
+- 구간 단위 recall: 기타 1.00, 피아노 0.97, 지휘 0.74, 드럼 0.61, 바이올린 0.47
+- 손 모양은 검증은 +1.3%p였지만 테스트는 그대로였다. 테스트 영상에서는 손이 안 잡힌 프레임이 27%로 학습 영상(3%)보다 훨씬 많았다 (violin_test_03 92%, guitar_test_03 80%, drums_test_03 79%). 옆에서 찍으면 한쪽 손이 몸에 가려서다.
+- 베이스라인은 학습 정확도가 98.9%까지 오르는데 검증은 50%대에 머문다 → 과적합
+- `results/` 그림: `train_curve.png`, `improved_train_curve.png` (학습 곡선), `confusion_matrix.png`, `improved_confusion_matrix.png` (혼동 행렬, 영상·구간 단위), `ablation.png` (단계별 비교)
+
+## 데모 영상
+
+데모 영상은 따로 제출했다 (얼굴이 나와서 저장소에는 올리지 않음). 학습에 안 쓴 테스트 영상 15개에 예측 라벨을 띄우고, 마지막에 Unity BlazePose 씬에서 테스트 키포인트를 캐릭터로 재생한 장면을 붙였다. 영상 부분은 `p9_demo_video.py`로 만들고, Unity 부분은 `p10_unity_csv.py`로 만든 CSV를 Unity에서 재생하며 화면을 녹화했다.
 
 ## 폴더 구조
 
@@ -66,17 +107,27 @@ python scripts/p4_predict.py          # 데모: 키포인트 파일 하나 예�
 ├── README.md
 ├── requirements.txt
 ├── scripts/
-│   ├── p1_create_raw_keypoints.py   영상 → 키포인트
-│   ├── p1_2_post_processing.py      키포인트 후처리, Unity CSV
+│   ├── p1_create_raw_keypoints.py   영상 → 3D 키포인트
+│   ├── p1_2_post_processing.py      (과제 3) 키포인트 후처리
+│   ├── p1_3_hand_shape.py           영상 → 손 펴진 정도 (MediaPipe Hands)
 │   ├── p2_create_dataset.py         30프레임 구간, 학습/검증 나누기
-│   ├── p3_train_mlp.py              MLP 학습
+│   ├── p3_train_mlp.py              베이스라인 MLP 학습
 │   ├── p4_predict.py                파일 하나 예측 + Viser 재생
-│   └── p5_test.py                   테스트 영상 전체 평가
+│   ├── p5_test.py                   테스트 영상 전체 평가 (베이스라인)
+│   ├── p6_train_improved.py         개선 모델(1D CNN) 학습
+│   ├── p7_test_improved.py          테스트 영상 전체 평가 (개선 모델)
+│   ├── p8_ablation.py               단계별 비교 실험
+│   ├── p9_demo_video.py             데모 영상 만들기
+│   └── p10_unity_csv.py             Unity 재생용 CSV
 ├── utils/viser_test.py
 ├── data/
 │   ├── dataset/labels.json
-│   ├── raw_keypoints/<악기>/
-│   └── test_keypoints/<악기>/
-├── checkpoints/best_mlp.pth
+│   ├── raw_keypoints/<악기>/        학습·검증 키포인트
+│   ├── raw_hands/<악기>/            학습·검증 손 모양
+│   ├── test_keypoints/<악기>/       테스트 키포인트
+│   └── test_hands/<악기>/           테스트 손 모양
+├── checkpoints/
+│   ├── best_mlp.pth                 베이스라인
+│   └── best_improved.pth            최종 모델
 └── results/
 ```
