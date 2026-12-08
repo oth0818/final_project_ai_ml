@@ -4,9 +4,10 @@
 #   테스트 영상 15개(학습에 안 쓴 12/2 영상)를 차례로 틀면서 개선 모델(p6)의 예측을 화면에 띄움
 #   - 매 프레임: 바로 앞 30프레임(약 1초)을 보고 낸 예측과 클래스별 확률
 #   - 영상마다 최종 판정: p7과 같은 방법 (15프레임 간격으로 자른 30프레임 구간들의 확률 평균)
+#   - 왼쪽 그림: 키포인트 33점을 이어 그린 전신 (원본 영상은 얼굴이 나와서 넣지 않음)
 #   - 오른쪽 아래 그림: 모델에 들어가는 상체 15점 (어깨 기준으로 돌리고 크기를 맞춘 뒤)
 #   - 맨 앞에 클래스 이름 안내, 맨 뒤에 정확도 요약
-# 원본 영상(data/test_videos)은 얼굴이 나와서 깃허브에 안 올렸으므로 원본이 있는 PC에서만 돌아감
+# 원본 영상 없이 키포인트(data/test_keypoints, data/test_hands)만 쓰므로 깃허브에 있는 파일만으로 돌아감
 #
 # 실행: python scripts/p9_demo_video.py
 
@@ -24,7 +25,6 @@ import p6_train_improved as p6
 from p2_create_dataset import load_raw_keypoints
 
 ROOT = Path(__file__).resolve().parent.parent
-VIDEO_DIR = ROOT / "data" / "test_videos"
 KEYPOINT_DIR = ROOT / "data" / "test_keypoints"
 HAND_DIR = ROOT / "data" / "test_hands"
 LABEL_PATH = ROOT / "data" / "dataset" / "labels.json"
@@ -44,6 +44,9 @@ GREEN, RED = (67, 190, 90), (229, 57, 53)
 # 상체 15점 사이를 잇는 선 (MediaPipe 번호)
 EDGES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (15, 17), (15, 19), (15, 21), (17, 19),
          (16, 18), (16, 20), (16, 22), (18, 20), (11, 23), (12, 24), (23, 24)]
+# 다리 (엉덩이 → 무릎 → 발목 → 발)
+LEG_EDGES = [(23, 25), (25, 27), (27, 29), (29, 31), (27, 31), (24, 26), (26, 28), (28, 30), (30, 32), (28, 32)]
+YELLOW = (255, 200, 80)
 
 FONT_FILES = ["C:/Windows/Fonts/malgunbd.ttf",                        # 윈도우: 맑은 고딕
               "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"]  # 리눅스: Noto Sans CJK
@@ -100,22 +103,52 @@ def draw_skeleton(draw, window, box):
     for i in p6.UPPER_BODY:
         x, y = screen(i)
         r = 9 if i == 0 else 6
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=(255, 200, 80) if i in (15, 16) else WHITE)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=YELLOW if i in (15, 16) else WHITE)
 
 
-def draw_frame(video_frame, info, t):
-    """테스트 영상 한 프레임 + 예측 정보 → 1920x1080 화면"""
+def draw_body(draw, motion, t, box, wrong=False):
+    """원본 영상 대신 키포인트 33점(엉덩이 가운데가 0, 미터 단위)을 카메라에서 본 그대로 이어 그림"""
+    x0, y0, x1, y1 = box
+    draw.rounded_rectangle(box, 16, fill=PANEL, outline=RED if wrong else None, width=8)  # 틀리면 빨간 테두리
+    text(draw, (x0 + 24, y0 + 20), "키포인트 33점으로 그린 모습", 22, GRAY)
+    text(draw, (x0 + 24, y0 + 54), "노란 꼬리 = 손목이 지난 30프레임 동안 지나간 자리", 18, GRAY)
+    cx, cy, scale = (x0 + x1) / 2, y0 + 570, 500  # 엉덩이 가운데를 (cx, cy)에, 1m = 500픽셀
+
+    def screen(p):  # 키포인트는 y가 위로 갈수록 커서 화면에서는 뒤집음
+        return cx + p[0] * scale, cy - p[1] * scale
+
+    # 손목 꼬리: 지난 30프레임의 손목 위치, 오래된 것일수록 어둡게
+    for k in range(max(0, t - 29), t + 1):
+        fade = (k - (t - 30)) / 30
+        color = tuple(int(PANEL[c] + (YELLOW[c] - PANEL[c]) * fade) for c in range(3))
+        for i in (15, 16):
+            x, y = screen(motion[k, i])
+            draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=color)
+
+    pts = motion[t]
+    for a, b in EDGES + LEG_EDGES:
+        draw.line([screen(pts[a]), screen(pts[b])], fill=(225, 230, 240), width=6)
+    head = screen(pts[[0, 7, 8]].mean(axis=0))  # 머리: 코와 두 귀의 가운데에 원
+    neck = screen((pts[11] + pts[12]) / 2)
+    draw.line([neck, head], fill=(225, 230, 240), width=6)
+    r = 0.10 * scale
+    draw.ellipse((head[0] - r, head[1] - r, head[0] + r, head[1] + r), fill=PANEL, outline=(225, 230, 240), width=6)
+    for i in [11, 12, 13, 14, 23, 24, 25, 26, 27, 28, 15, 16]:  # 어깨·팔꿈치·엉덩이·무릎·발목, 손목은 노란 점
+        x, y = screen(pts[i])
+        rr = 10 if i in (15, 16) else 7
+        draw.ellipse((x - rr, y - rr, x + rr, y + rr), fill=YELLOW if i in (15, 16) else WHITE)
+
+
+def draw_frame(info, t):
+    """키포인트 한 프레임 + 예측 정보 → 1920x1080 화면"""
     names, true_name = info["names"], info["true"]
     probs = info["per_frame"][t]
     ready = not np.isnan(probs[0])
     pred_name = names[int(np.argmax(probs))] if ready else None
 
     canvas = Image.new("RGB", (W, H), BG)
-    rgb = cv2.cvtColor(cv2.resize(video_frame, (608, 1080)), cv2.COLOR_BGR2RGB)
-    canvas.paste(Image.fromarray(rgb), (64, 0))
     draw = ImageDraw.Draw(canvas)
-    if ready and pred_name != true_name:  # 틀린 프레임은 영상에 빨간 테두리
-        draw.rectangle((64, 0, 671, 1079), outline=RED, width=10)
+    draw_body(draw, info["motion"], t, (64, 24, 672, 1056), wrong=ready and pred_name != true_name)
 
     # 위: 어떤 영상인지
     text(draw, (736, 40), f"테스트 영상 {info['index']} / {info['total']}   {info['clip']}", 34)
@@ -200,7 +233,9 @@ def intro(names, writer):
     text(draw, (W / 2, 640), "학습: 11/25에 앉아서 찍은 영상 30개", 32, anchor="mm")
     text(draw, (W / 2, 700), "이 데모: 12/2에 서서 찍은 테스트 영상 15개 (학습에 안 씀) · 악기마다 정면 1개 + 옆모습 2개", 32,
          anchor="mm")
-    text(draw, (W / 2, 800), "화면의 예측 = 바로 앞 30프레임(약 1초) 동안의 상체 움직임을 보고 모델이 낸 답", 28, GRAY,
+    text(draw, (W / 2, 790), "왼쪽 = 테스트 영상에서 뽑은 키포인트 33점을 이어 그린 모습 (원본 영상 대신)", 28, GRAY,
+         anchor="mm")
+    text(draw, (W / 2, 840), "오른쪽 예측 = 바로 앞 30프레임(약 1초) 동안의 상체 움직임을 보고 모델이 낸 답", 28, GRAY,
          anchor="mm")
     frame = cv2.cvtColor(np.array(canvas), cv2.COLOR_RGB2BGR)
     for _ in range(int(6 * FPS)):
@@ -236,18 +271,8 @@ def main():
                 "motion": motion, "per_frame": per_frame, "final": final, "status": status}
         results.append((clip, view, names[int(np.argmax(final))], name))
 
-        row_of = {f: i for i, f in enumerate(hand_file["frames"])}  # 원본 영상 프레임 번호 → 키포인트 순서
-        cap = cv2.VideoCapture(str(VIDEO_DIR / name / f"{clip}.MOV"))
-        cap.set(cv2.CAP_PROP_ORIENTATION_AUTO, 1)  # p1과 같이 세로 영상으로 돌림
-        frame_idx = 0
-        while True:
-            ok, frame = cap.read()
-            if not ok or frame_idx > hand_file["frames"][-1]:
-                break
-            if frame_idx in row_of:  # 앞뒤 3초는 p1에서 잘라서 키포인트가 없음
-                writer.write(draw_frame(frame, info, row_of[frame_idx]))
-            frame_idx += 1
-        cap.release()
+        for t in range(len(motion)):  # 키포인트 한 프레임 = 화면 한 장
+            writer.write(draw_frame(info, t))
         print(f"{clip}: 정답 {name}, 최종 판정 {results[-1][2]}")
 
     # 마지막: 정확도 요약

@@ -52,10 +52,10 @@ python scripts/p8_ablation.py           # 바꾼 점을 하나씩 더하며 비�
 # 데모
 python scripts/p4_predict.py            # 키포인트 파일 하나 예측 + Viser 3D 재생 (베이스라인 모델)
 python scripts/p10_unity_csv.py         # Unity 재생용 CSV (개선 모델 예측을 파일 이름에 붙임) → data/output/unity/
-python scripts/p9_demo_video.py         # 데모 영상 (원본 영상이 있어야 함) → results/demo_video.mp4
+python scripts/p9_demo_video.py         # 데모 영상 (키포인트만으로 그림) → results/demo_video.mp4
 ```
 
-- 학습된 모델 두 개가 들어 있어서 p5, p7, p10은 바로 돌려도 된다.
+- 학습된 모델 두 개가 들어 있어서 p5, p7, p9, p10은 바로 돌려도 된다.
 - p8은 6가지 설정 × 시드 10개 = 60번 학습해서 몇 분 걸린다. 시드 하나로 비교하면 결과가 크게 흔들려서 10번 평균과 표준편차로 비교했다.
 - p4는 `INPUT_PATH`의 파일을 예측하고 Viser를 연다. 터미널에 나오는 주소(http://localhost:8080)를 브라우저에서 연다.
 - Unity: `Assets/Scenes/BlazePose` 씬 → Play → `World`의 Blaze Data Extraction에서 `CSV Loader: Load CSV File Directory`로 `data/output/unity` 폴더 선택 → 번호(파일 이름 순서, 0 = conduct_test_01) 입력 → `reset & play animation`
@@ -99,7 +99,7 @@ python scripts/p9_demo_video.py         # 데모 영상 (원본 영상이 있어
 
 ## 데모 영상
 
-데모 영상은 따로 제출했다 (얼굴이 나와서 저장소에는 올리지 않음). 학습에 안 쓴 테스트 영상 15개에 예측 라벨을 띄우고, 마지막에 Unity BlazePose 씬에서 테스트 키포인트를 캐릭터로 재생한 장면을 붙였다. 영상 부분은 `p9_demo_video.py`로 만들고, Unity 부분은 `p10_unity_csv.py`로 만든 CSV를 Unity에서 재생하며 화면을 녹화했다.
+데모 영상은 따로 제출했다. 원본 영상은 얼굴이 나와서 넣지 않고, 학습에 안 쓴 테스트 영상 15개에서 뽑은 키포인트 33점을 이어 그린 모습 옆에 예측 라벨을 띄웠다. 마지막에는 Unity BlazePose 씬에서 같은 키포인트를 캐릭터로 재생한 장면을 붙였다. 키포인트 부분은 `p9_demo_video.py`로 만들고(저장소 파일만으로 돌아감), Unity 부분은 `p10_unity_csv.py`로 만든 CSV를 Unity에서 재생하며 화면을 녹화했다.
 
 ## 폴더 구조
 
