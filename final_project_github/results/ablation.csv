@@ -1,9 +1,9 @@
-,val,val,test_video,test_video,test_window,test_window
-,mean,std,mean,std,mean,std
-experiment,,,,,,
-1 Baseline MLP (33 points),0.5361,0.019,0.5067,0.1098,0.4716,0.0734
-2 + Upper body only,0.5721,0.0121,0.5933,0.0584,0.5586,0.0242
-3 + Shoulder alignment,0.6705,0.0225,0.6133,0.0932,0.584,0.0418
-4 + 1D CNN,0.6705,0.0261,0.6867,0.0996,0.642,0.0718
-5 + Velocity,0.7574,0.0276,0.82,0.045,0.7515,0.0257
-6 + Hand shape (final),0.7705,0.0232,0.82,0.0549,0.7462,0.0362
+,val,val,test_video,test_video,test_window,test_window,test_front,test_front,test_side,test_side
+,mean,std,mean,std,mean,std,mean,std,mean,std
+experiment,,,,,,,,,,
+1 Baseline MLP (33 points),0.5361,0.019,0.5067,0.1098,0.4716,0.0734,0.68,0.215,0.42,0.0789
+2 + Upper body only,0.5721,0.0121,0.5933,0.0584,0.5586,0.0242,0.94,0.0966,0.42,0.0632
+3 + Shoulder alignment,0.6705,0.0225,0.6133,0.0932,0.584,0.0418,0.68,0.1398,0.58,0.1033
+4 + 1D CNN,0.6705,0.0261,0.6867,0.0996,0.642,0.0718,0.8,0.0943,0.63,0.1252
+5 + Velocity,0.7574,0.0276,0.82,0.045,0.7515,0.0257,0.98,0.0632,0.74,0.0516
+6 + Hand shape (final),0.7705,0.0232,0.82,0.0549,0.7462,0.0362,1.0,0.0,0.73,0.0823

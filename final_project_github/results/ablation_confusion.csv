@@ -1,0 +1,31 @@
+experiment,true,conduct,drums,guitar,piano,violin
+1 Baseline MLP (33 points),conduct,81,148,0,48,63
+1 Baseline MLP (33 points),drums,0,54,194,129,3
+1 Baseline MLP (33 points),guitar,0,0,294,16,0
+1 Baseline MLP (33 points),piano,0,0,170,170,0
+1 Baseline MLP (33 points),violin,0,0,74,48,198
+2 + Upper body only,conduct,128,123,0,84,5
+2 + Upper body only,drums,12,116,85,162,5
+2 + Upper body only,guitar,0,0,310,0,0
+2 + Upper body only,piano,0,0,90,245,5
+2 + Upper body only,violin,39,48,7,81,145
+3 + Shoulder alignment,conduct,183,116,0,37,4
+3 + Shoulder alignment,drums,0,150,13,217,0
+3 + Shoulder alignment,guitar,0,0,267,43,0
+3 + Shoulder alignment,piano,0,27,31,282,0
+3 + Shoulder alignment,violin,0,84,44,87,105
+4 + 1D CNN,conduct,213,76,0,51,0
+4 + 1D CNN,drums,4,155,22,199,0
+4 + 1D CNN,guitar,0,0,310,0,0
+4 + 1D CNN,piano,0,11,45,284,0
+4 + 1D CNN,violin,1,59,2,135,123
+5 + Velocity,conduct,288,52,0,0,0
+5 + Velocity,drums,1,237,34,97,11
+5 + Velocity,guitar,0,0,310,0,0
+5 + Velocity,piano,0,0,1,339,0
+5 + Velocity,violin,54,131,15,24,96
+6 + Hand shape (final),conduct,279,31,0,30,0
+6 + Hand shape (final),drums,3,200,116,49,12
+6 + Hand shape (final),guitar,0,0,310,0,0
+6 + Hand shape (final),piano,0,0,6,334,0
+6 + Hand shape (final),violin,5,172,5,0,138

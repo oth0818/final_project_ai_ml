@@ -70,8 +70,9 @@ def evaluate(model, transform=None, hands=False, save=True, prefix="", title="Ba
 
     video_acc = float(np.mean(np.array(vid_true) == np.array(vid_pred)))
     window_acc = float(np.mean(np.array(win_true) == np.array(win_pred)))
-    if not save:
-        return video_acc, window_acc
+    if not save:  # p8용: 정확도 + 구간 단위 혼동 행렬 + 영상별 결과
+        cm = confusion_matrix(win_true, win_pred, labels=range(len(names)))
+        return video_acc, window_acc, cm, pd.DataFrame(rows)
 
     df = pd.DataFrame(rows)
     print(df.to_string(index=False))
