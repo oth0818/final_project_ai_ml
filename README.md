@@ -2,7 +2,7 @@
 
 빈손으로 악기 연주 시늉을 하는 동작을 MediaPipe 3D 키포인트로 바꿔서 지휘·드럼·기타·피아노·바이올린 중 무엇인지 분류한다.
 
-**모든 코드와 데이터는 [`final_project_github/`](final_project_github/) 폴더에 배치.
+**모든 코드와 데이터는 [`final_project_github/`](final_project_github/) 폴더에 배치.**
 설치, 학습, 데모 실행 방법, 결과 요약은 [`final_project_github/README.md`](final_project_github/README.md).
 
 ```
